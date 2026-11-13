@@ -1,0 +1,26 @@
+name: radar
+version: "0.2.0"
+config-version: 2
+profile: radar
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  radar:
+    staging:
+      # tabel, bukan view: view akan menyimpan path parquet relatif, sehingga
+      # radar.duckdb tidak bisa dibuka dari folder lain (mis. oleh dashboard).
+      +materialized: table
+    marts:
+      +materialized: table
+
+seeds:
+  radar:
+    hari_besar:
+      +column_types:
+        tanggal: date

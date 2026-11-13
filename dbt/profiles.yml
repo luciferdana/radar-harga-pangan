@@ -1,0 +1,9 @@
+# Gudang data lokal: satu file DuckDB, tanpa server.
+# Jalankan dbt dari folder ini:  dbt build --profiles-dir .
+radar:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/radar.duckdb
+      threads: 4

@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: pihps
+    description: Hasil tahap transform Python (radar.transform), satu baris per tanggal-provinsi-komoditas.
+    meta:
+      external_location: "read_parquet('../data/staging/{name}.parquet')"
+    tables:
+      - name: harga_harian
+        columns:
+          - name: tanggal
+            tests: [not_null]
+          - name: province_id
+            tests: [not_null]
+          - name: komoditas
+            tests: [not_null]

@@ -1,0 +1,72 @@
+﻿version: 2
+
+models:
+  - name: dim_provinsi
+    description: Satu baris per provinsi, dengan pengelompokan wilayah (pulau).
+    columns:
+      - name: province_id
+        tests: [unique, not_null]
+      - name: provinsi
+        tests: [unique, not_null]
+      - name: wilayah
+        tests:
+          - not_null   # gagal = ada provinsi baru yang belum dipetakan di seed
+          - accepted_values:
+              arguments:
+                values: ['Sumatera', 'Jawa', 'Bali & Nusa Tenggara', 'Kalimantan', 'Sulawesi', 'Maluku & Papua']
+
+  - name: dim_komoditas
+    description: Satu baris per subkomoditas (level 2 PIHPS).
+    columns:
+      - name: komoditas_key
+        tests: [unique, not_null]
+      - name: komoditas
+        tests: [unique, not_null]
+      - name: kategori
+        tests: [not_null]
+
+  - name: dim_tanggal
+    description: Kalender lengkap (termasuk hari tanpa laporan) + penanda hari besar.
+    columns:
+      - name: tanggal
+        tests: [unique, not_null]
+
+  - name: fct_harga_harian
+    description: Fakta harga harian. Grain = tanggal x provinsi x subkomoditas. Harga NULL = tidak ada laporan.
+    tests:
+      - unique_kombinasi:
+          arguments:
+            kolom: [tanggal, province_id, komoditas_key]
+    columns:
+      - name: tanggal
+        tests:
+          - not_null
+          - relationships: {arguments: {to: "ref('dim_tanggal')", field: tanggal}}
+      - name: province_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: "ref('dim_provinsi')", field: province_id}}
+      - name: komoditas_key
+        tests:
+          - not_null
+          - relationships: {arguments: {to: "ref('dim_komoditas')", field: komoditas_key}}
+      - name: harga
+        description: Rupiah per kg/liter.
+        tests:
+          - dalam_rentang: {arguments: {min_value: 1000, max_value: 500000}}
+      - name: perubahan_pct
+        description: Perubahan harian ekstrem (>|80%|) hampir pasti salah input di sumber.
+        tests:
+          - dalam_rentang:
+              arguments: {min_value: -80, max_value: 80}
+              config: {severity: warn}
+
+  - name: mart_harga_nasional
+    description: Ringkasan nasional harian per komoditas + ketimpangan antarprovinsi.
+    tests:
+      - unique_kombinasi:
+          arguments:
+            kolom: [tanggal, komoditas]
+
+  - name: mart_lonjakan_harga
+    description: Kejadian harga >= 25% di atas median 28 hari sebelumnya (provinsi & komoditas yang sama).
