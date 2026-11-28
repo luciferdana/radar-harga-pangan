@@ -1,0 +1,19 @@
+# Yang diunggah ke Vercel hanya yang dibutuhkan saat berjalan (daftar izin, bukan daftar larangan):
+#   app.py + src/radar  -> fungsi FastAPI
+#   requirements.txt    -> fastapi + duckdb saja
+#   public/             -> hasil build frontend (npm run build di web/), dilayani CDN
+#   data/radar.duckdb   -> gudang data, dibuka read-only oleh API
+# pyproject.toml sengaja tidak ikut: isinya hanya konfigurasi pytest tanpa daftar dependensi.
+/*
+!app.py
+!requirements.txt
+!src
+!public
+!data
+data/*
+!data/radar.duckdb
+src/radar/llm
+src/radar/extract.py
+src/radar/pihps.py
+src/radar/transform.py
+**/__pycache__

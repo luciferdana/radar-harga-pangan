@@ -4,6 +4,8 @@
 
 Pipeline data harga pangan harian Indonesia: dari sumber publik, ke gudang data, ke dashboard dan laporan otomatis.
 
+**Dashboard: [radar-harga-pangan.vercel.app](https://radar-harga-pangan.vercel.app)** · API: [/docs](https://radar-harga-pangan.vercel.app/docs)
+
 > Status: tahap 1–2 (extract, transform, gudang data dbt + 28 tes) **selesai**. Tahap 5 (lapisan LLM) **sedang dikerjakan**:
 > tanya-data sudah dievaluasi dalam tiga putaran: 8/10 benar di set uji held-out dengan model lokal 3B (lihat [Evaluasi](#evaluasi)). Tahap berikutnya ada di [Rencana](#rencana).
 
@@ -222,8 +224,14 @@ Dependensi backend sengaja kecil (`requirements.txt`: FastAPI + DuckDB) supaya b
 
 Dokumentasi interaktif ada di `/docs` (dibuat otomatis oleh FastAPI).
 
+**Hosting (Vercel).** FastAPI berjalan sebagai fungsi serverless Python, `public/` dilayani CDN. Gudang data tidak ada di
+git, jadi deploy dilakukan dengan Vercel CLI dari mesin yang memiliki `data/radar.duckdb`; [`.vercelignore`](.vercelignore)
+berupa daftar izin sehingga yang terunggah hanya API, frontend hasil build, dan gudang data (sekitar 45 MB). Data saat ini
+diperbarui manual (terakhir sampai 12 Nov 2026).
+
 ```bash
 cd web && npm ci && npm run build && cd ..     # build frontend ke public/
+npx vercel deploy --prod                       # deploy (setelah vercel login)
 uvicorn app:app --reload                       # http://localhost:8000 (frontend + API)
 
 cd web && npm run dev                          # pengembangan frontend; /api diteruskan ke port 8000
@@ -246,6 +254,6 @@ Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka 
 1. ~~Extract & transform~~
 2. ~~Gudang data DuckDB + model dbt (skema bintang) + tes kualitas data~~
 3. Orkestrasi harian (Airflow/Dagster) + Docker
-4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri)~~; deploy ke Vercel dan pembaruan data harian otomatis *berikutnya*
+4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri), online di Vercel~~; pembaruan data harian otomatis *berikutnya*
 5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
 6. ~~CI (GitHub Actions)~~ + deploy online (CD)
