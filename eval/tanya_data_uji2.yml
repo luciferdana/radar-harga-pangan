@@ -1,0 +1,75 @@
+# Set UJI KEDUA (held-out) tanya-data. Ditulis 2026-11-28, SEBELUM prompt dan penjaga versi 3 dijalankan.
+# Dibuat karena set uji pertama (tanya_data_uji.yml) sudah dilihat kegagalannya saat menyusun v3, sehingga
+# skor v3 di sana tidak lagi bersih. Set ini tidak boleh dipakai untuk menyetel apa pun; untuk v4 perlu set baru.
+
+- id: uji2_nasional_kemarin
+  pertanyaan: Berapa rata-rata harga cabai rawit hijau secara nasional tanggal 10 November 2026?
+  sql: |
+    select harga_rata2 from mart_harga_nasional
+    where komoditas = 'Cabai Rawit Hijau' and tanggal = date '2026-11-10'
+
+- id: uji2_termahal_tanggal
+  pertanyaan: Provinsi termahal untuk gula pasir kualitas premium pada 2 Oktober 2026?
+  sql: |
+    select provinsi_termahal from mart_harga_nasional
+    where komoditas = 'Gula Pasir Kualitas Premium' and tanggal = date '2026-10-02'
+
+- id: uji2_harga_provinsi
+  pertanyaan: Harga daging ayam ras segar di Sulawesi Utara pada 5 November 2026 berapa?
+  sql: |
+    select f.harga from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.provinsi = 'Sulawesi Utara' and k.komoditas = 'Daging Ayam Ras Segar' and f.tanggal = date '2026-11-05'
+
+- id: uji2_bulanan_provinsi
+  pertanyaan: Rata-rata harga beras kualitas bawah II di Nusa Tenggara Barat untuk tiap bulan Januari sampai Juni 2026.
+  sql: |
+    select month(f.tanggal) as bulan, avg(f.harga) as harga
+    from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.provinsi = 'Nusa Tenggara Barat' and k.komoditas = 'Beras Kualitas Bawah II'
+      and f.tanggal between date '2026-01-01' and date '2026-06-30'
+    group by 1 order by 1
+  urut: true
+
+- id: uji2_top5_wilayah
+  pertanyaan: Lima provinsi di wilayah Sumatera dengan rata-rata harga cabai merah keriting termahal selama Agustus 2026.
+  sql: |
+    select p.provinsi, avg(f.harga) as harga
+    from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.wilayah = 'Sumatera' and k.komoditas = 'Cabai Merah Keriting'
+      and f.tanggal between date '2026-08-01' and date '2026-08-31'
+    group by 1 order by 2 desc limit 5
+  urut: true
+
+- id: uji2_lonjakan_tahun
+  pertanyaan: Ada berapa kejadian lonjakan harga bawang putih ukuran sedang pada tahun 2024?
+  sql: |
+    select count(*) from mart_lonjakan_harga
+    where komoditas = 'Bawang Putih Ukuran Sedang' and year(tanggal) = 2024
+
+- id: uji2_provinsi_paling_sering_melonjak
+  pertanyaan: Provinsi mana yang paling sering mengalami lonjakan harga cabai rawit merah?
+  sql: |
+    select provinsi from mart_lonjakan_harga
+    where komoditas = 'Cabai Rawit Merah'
+    group by provinsi order by count(*) desc limit 1
+
+- id: uji2_rasio_tanggal
+  pertanyaan: Pada 3 November 2026, harga daging sapi kualitas 2 di provinsi termahal berapa kali lipat dari provinsi termurah?
+  sql: |
+    select rasio_termahal_termurah from mart_harga_nasional
+    where komoditas = 'Daging Sapi Kualitas 2' and tanggal = date '2026-11-03'
+
+- id: uji2_terendah_tahun
+  pertanyaan: Kapan harga rata-rata nasional minyak goreng kemasan bermerk 2 paling rendah sepanjang 2025, dan berapa?
+  sql: |
+    select tanggal, harga_rata2 from mart_harga_nasional
+    where komoditas = 'Minyak Goreng Kemasan Bermerk 2' and year(tanggal) = 2025
+    order by harga_rata2 asc, tanggal limit 1
+
+- id: uji2_tidak_bisa_dijawab
+  pertanyaan: Berapa harga ikan bandeng di Banten minggu ini?
+  sql: |
+    select 'tidak bisa dijawab dari data' as pesan
