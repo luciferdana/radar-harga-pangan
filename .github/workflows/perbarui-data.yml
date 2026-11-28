@@ -1,0 +1,100 @@
+# Pembaruan data harian: ambil 2 bulan terakhir dari PIHPS, gabungkan ke data lama, bangun ulang gudang data,
+# jalankan tes, lalu deploy dashboard ke Vercel. Sekali sehari (sesuai etika pengambilan data), plus bisa dijalankan manual.
+#
+# Data tidak disimpan di git. Tabel staging (parquet, sekitar 2,5 MB) disimpan sebagai aset rilis "data" di repo ini:
+# diunduh di awal, diunggah lagi hanya jika isinya berubah. Jika PIHPS gagal atau tes gagal, job berhenti sebelum
+# mengunggah atau deploy, jadi dashboard tetap memakai data terakhir yang lolos tes.
+#
+# Butuh secret VERCEL_TOKEN, VERCEL_ORG_ID, dan VERCEL_PROJECT_ID (Settings > Secrets and variables > Actions).
+name: Perbarui data
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 19.00 WIB, setelah laporan harian PIHPS masuk
+  workflow_dispatch:
+
+permissions:
+  contents: write # mengunggah parquet ke rilis "data"
+
+concurrency:
+  group: perbarui-data
+  cancel-in-progress: false
+
+jobs:
+  perbarui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+
+      - name: Unduh data terakhir
+        run: |
+          gh release download data --pattern harga_harian.parquet --dir data/staging
+          sha256sum data/staging/harga_harian.parquet | cut -d' ' -f1 > /tmp/sebelum
+
+      - name: Ambil 2 bulan terakhir dari PIHPS
+        run: |
+          kini=$(TZ=Asia/Jakarta date +%Y-%m)
+          lalu=$(TZ=Asia/Jakarta date -d "$(TZ=Asia/Jakarta date +%Y-%m-01) -1 month" +%Y-%m)
+          python -m radar.extract --start "$lalu" --end "$kini"
+
+      - name: Gabungkan ke data lama
+        run: python -m radar.transform --gabung
+
+      - name: Cek apakah ada data baru
+        id: cek
+        run: |
+          sesudah=$(sha256sum data/staging/harga_harian.parquet | cut -d' ' -f1)
+          if [ "$sesudah" = "$(cat /tmp/sebelum)" ]; then
+            echo "berubah=false" >> "$GITHUB_OUTPUT"
+            echo "Tidak ada data baru (akhir pekan atau hari libur); tidak ada deploy." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "berubah=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: dbt build (model + 28 tes kualitas data)
+        if: steps.cek.outputs.berubah == 'true'
+        working-directory: dbt
+        run: dbt build --profiles-dir .
+
+      - name: Tes API terhadap gudang data baru
+        if: steps.cek.outputs.berubah == 'true'
+        run: |
+          python -m pytest -q tests/test_api.py
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from radar import kueri
+          m = kueri.meta(kueri.koneksi())
+          print(f"Data sampai {m['tanggal_akhir']}, {m['jumlah_baris']:,} baris.")
+          PY
+
+      - uses: actions/setup-node@v4
+        if: steps.cek.outputs.berubah == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build frontend
+        if: steps.cek.outputs.berubah == 'true'
+        working-directory: web
+        run: npm ci && npm run build
+
+      - name: Deploy ke Vercel
+        if: steps.cek.outputs.berubah == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.0.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      # Diunggah setelah deploy berhasil, supaya data di rilis selalu sama dengan yang tampil di dashboard.
+      - name: Simpan data baru ke rilis
+        if: steps.cek.outputs.berubah == 'true'
+        run: gh release upload data data/staging/harga_harian.parquet --clobber

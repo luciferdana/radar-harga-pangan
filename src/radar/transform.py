@@ -9,11 +9,17 @@ Masalah di data mentah yang ditangani di sini:
 
 Hasil: data/staging/harga_harian.parquet
 
-    python -m radar.transform
+    python -m radar.transform              # bangun ulang dari semua file mentah
+    python -m radar.transform --gabung     # gabungkan file mentah yang ada ke parquet lama (pembaruan harian)
+
+Mode --gabung dipakai pembaruan harian di GitHub Actions: runner hanya mengambil 1-2 bulan terakhir, jadi file mentah
+lengkap tidak ada. Baris baru menimpa baris lama dengan kunci yang sama (harga yang direvisi PIHPS ikut terbarui),
+baris lama di luar rentang itu tetap.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import re
@@ -78,9 +84,25 @@ def build(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     return df.sort_values(["tanggal", "province_id", "kategori", "komoditas"]).reset_index(drop=True)
 
 
+KUNCI = ["tanggal", "province_id", "komoditas"]
+
+
+def gabung(lama: pd.DataFrame, baru: pd.DataFrame) -> pd.DataFrame:
+    """Baris baru menang jika kuncinya sama; hasil diurutkan seperti build()."""
+    df = pd.concat([lama, baru], ignore_index=True).drop_duplicates(KUNCI, keep="last")
+    return df.sort_values(["tanggal", "province_id", "kategori", "komoditas"]).reset_index(drop=True)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--gabung", action="store_true", help="gabungkan ke parquet yang sudah ada, bukan bangun ulang")
+    a = ap.parse_args()
     df = build()
+    if a.gabung:
+        lama = pd.read_parquet(OUT)
+        df = gabung(lama, df)
+        log.info("digabung: %d baris lama -> %d baris", len(lama), len(df))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(OUT, index=False)
     log.info("ditulis ke %s", OUT)

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from radar.extract import iter_months, month_bounds, write_atomic
-from radar.transform import build, parse_price, rows_from_payload
+from radar.transform import build, gabung, parse_price, rows_from_payload
 
 PAYLOAD = {
     "province_id": 13,
@@ -80,3 +80,17 @@ def test_iter_months_lintas_tahun():
 def test_month_bounds_bulan_berjalan_dipotong_hari_ini():
     assert month_bounds(2026, 11, today=date(2026, 11, 11)) == ("2026-11-01", "2026-11-11")
     assert month_bounds(2024, 2, today=date(2026, 11, 11)) == ("2024-02-01", "2024-02-29")
+
+
+def test_gabung_baris_baru_menimpa_dan_baris_lama_tetap():
+    import pandas as pd
+
+    def baris(tgl, harga):
+        return {"tanggal": pd.Timestamp(tgl), "province_id": 13, "provinsi": "DKI Jakarta", "kategori": "Beras",
+                "komoditas": "Beras Medium I", "is_kategori": False, "harga": harga}
+
+    lama = pd.DataFrame([baris("2026-10-01", 14000), baris("2026-11-03", 15000)])
+    baru = pd.DataFrame([baris("2026-11-03", 15100), baris("2026-11-04", 15200)])  # 3 Nov direvisi PIHPS
+    df = gabung(lama, baru)
+    assert df["tanggal"].dt.strftime("%m-%d").tolist() == ["10-01", "11-03", "11-04"]
+    assert df["harga"].tolist() == [14000, 15100, 15200]
