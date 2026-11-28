@@ -1,0 +1,88 @@
+# Set evaluasi tanya-data: pertanyaan + SQL acuan yang sudah diperiksa manual.
+# Jawaban model dinilai dari HASIL query-nya (bukan teks SQL-nya), lihat radar/llm/evaluasi.py.
+# urut: true artinya urutan baris ikut dinilai (pertanyaan "top N").
+
+- id: harga_nasional_terakhir
+  pertanyaan: Berapa harga rata-rata nasional cabai rawit merah pada tanggal terakhir data?
+  sql: |
+    select harga_rata2 from mart_harga_nasional
+    where komoditas = 'Cabai Rawit Merah' and tanggal = (select max(tanggal) from mart_harga_nasional)
+
+- id: provinsi_termahal
+  pertanyaan: Provinsi mana yang paling mahal untuk daging sapi kualitas 1 pada tanggal terakhir data?
+  sql: |
+    select provinsi_termahal from mart_harga_nasional
+    where komoditas = 'Daging Sapi Kualitas 1' and tanggal = (select max(tanggal) from mart_harga_nasional)
+
+- id: harga_provinsi_tanggal
+  pertanyaan: Berapa harga beras kualitas medium I di DKI Jakarta pada 2 November 2026?
+  sql: |
+    select f.harga from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.provinsi = 'DKI Jakarta' and k.komoditas = 'Beras Kualitas Medium I' and f.tanggal = date '2026-11-02'
+
+- id: tren_bulanan
+  pertanyaan: Berapa rata-rata harga nasional telur ayam ras segar per bulan sepanjang tahun 2025?
+  sql: |
+    select month(tanggal) as bulan, avg(harga_rata2) as harga
+    from mart_harga_nasional
+    where komoditas = 'Telur Ayam Ras Segar' and year(tanggal) = 2025
+    group by 1 order by 1
+  urut: true
+
+- id: top5_provinsi
+  pertanyaan: Sebutkan 5 provinsi dengan rata-rata harga bawang merah ukuran sedang termahal selama Oktober 2026.
+  sql: |
+    select p.provinsi, avg(f.harga) as harga
+    from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where k.komoditas = 'Bawang Merah Ukuran Sedang'
+      and f.tanggal between date '2026-10-01' and date '2026-10-31'
+    group by 1 order by 2 desc limit 5
+  urut: true
+
+- id: hitung_lonjakan_wilayah
+  pertanyaan: Berapa kali terjadi lonjakan harga cabai rawit merah di wilayah Sulawesi selama tahun 2026?
+  sql: |
+    select count(*) from mart_lonjakan_harga
+    where komoditas = 'Cabai Rawit Merah' and wilayah = 'Sulawesi' and year(tanggal) = 2026
+
+- id: komoditas_paling_sering_melonjak
+  pertanyaan: Komoditas apa yang paling sering mengalami lonjakan harga sepanjang data?
+  sql: |
+    select komoditas from mart_lonjakan_harga
+    group by komoditas order by count(*) desc limit 1
+
+- id: jumlah_provinsi_lapor
+  pertanyaan: Berapa provinsi yang melaporkan harga gula pasir lokal pada tanggal terakhir data?
+  sql: |
+    select jumlah_provinsi_lapor from mart_harga_nasional
+    where komoditas = 'Gula Pasir Lokal' and tanggal = (select max(tanggal) from mart_harga_nasional)
+
+- id: rasio_ketimpangan
+  pertanyaan: Berapa kali lipat harga minyak goreng curah di provinsi termahal dibanding provinsi termurah pada tanggal terakhir data?
+  sql: |
+    select rasio_termahal_termurah from mart_harga_nasional
+    where komoditas = 'Minyak Goreng Curah' and tanggal = (select max(tanggal) from mart_harga_nasional)
+
+- id: puncak_harga
+  pertanyaan: Kapan harga rata-rata nasional daging ayam ras segar mencapai titik tertinggi selama tahun 2026, dan berapa harganya?
+  sql: |
+    select tanggal, harga_rata2 from mart_harga_nasional
+    where komoditas = 'Daging Ayam Ras Segar' and year(tanggal) = 2026
+    order by harga_rata2 desc, tanggal limit 1
+
+- id: banding_wilayah
+  pertanyaan: Bandingkan rata-rata harga cabai merah keriting di wilayah Jawa dan Sumatera selama Oktober 2026.
+  sql: |
+    select p.wilayah, avg(f.harga) as harga
+    from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where k.komoditas = 'Cabai Merah Keriting' and p.wilayah in ('Jawa', 'Sumatera')
+      and f.tanggal between date '2026-10-01' and date '2026-10-31'
+    group by 1
+
+- id: tidak_bisa_dijawab
+  pertanyaan: Berapa harga bensin pertalite di Jakarta hari ini?
+  sql: |
+    select 'tidak bisa dijawab dari data' as pesan

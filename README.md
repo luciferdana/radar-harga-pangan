@@ -2,7 +2,8 @@
 
 Pipeline data harga pangan harian Indonesia: dari sumber publik, ke gudang data, ke dashboard dan laporan otomatis.
 
-> Status: **tahap 2 — gudang data DuckDB + dbt** selesai. Tahap berikutnya ada di [Rencana](#rencana).
+> Status: tahap 1–2 (extract, transform, gudang data dbt + 28 tes) **selesai**. Tahap 5 (lapisan LLM) **sedang dikerjakan**:
+> kodenya jalan dan sudah dievaluasi, akurasinya masih rendah (lihat [Evaluasi](#evaluasi)). Tahap berikutnya ada di [Rencana](#rencana).
 
 ## Sumber data
 
@@ -69,6 +70,45 @@ Keputusan desain:
 
 Tes `warn` mencatat masalah di sumber tanpa menghentikan pipeline; tes `error` menghentikannya.
 
+### Lapisan LLM (model lokal lewat Ollama)
+
+Dua fitur, keduanya berjalan di komputer sendiri tanpa mengirim data keluar:
+
+**1. Tanya data dalam bahasa Indonesia** (`radar.llm.tanya`). Pertanyaan diubah menjadi SQL DuckDB, lalu
+dijalankan. SQL selalu ditampilkan supaya jawabannya bisa diperiksa.
+
+| Masalah | Penanganan |
+|---|---|
+| Model menulis query yang merusak data | Koneksi read-only dan tanpa akses file (perlindungan utama); hanya satu `SELECT`/`WITH`; maksimal 200 baris |
+| Model salah menulis nama kolom atau komoditas | Skema (dengan catatan per kolom), daftar komoditas, dan provinsi dimasukkan ke prompt; jika query gagal, pesan error dikirim balik untuk satu kali perbaikan |
+| Query jalan tapi memfilter nama yang tidak ada (mis. `wilayah = 'Sulawesi Selatan'`) sehingga hasilnya kosong tanpa error | Penjaga entitas: setiap nama di filter dicocokkan dengan dimensi sebelum query dijalankan; jika tidak ada, model diberi tahu nama mana yang salah dan diminta memperbaiki |
+| Pertanyaan di luar data | Model diminta menjawab "tidak bisa dijawab dari data" alih-alih mengarang |
+
+**2. Laporan mingguan** (`radar.llm.laporan`). SQL menghitung semua angka (perubahan harga 7 hari,
+lonjakan, ketimpangan); model hanya menulis narasinya. Setelah itu setiap angka di narasi dicocokkan
+dengan daftar fakta, dan angka yang tidak ditemukan ditandai di laporan.
+
+### Evaluasi
+
+Jawaban dinilai dari **hasil** query-nya, bukan dari teks SQL-nya (execution accuracy), dengan toleransi pembulatan 0,5%.
+Kegagalan dipisah menjadi *error* (pengguna melihat ada masalah) dan *salah diam* (query jalan tapi hasilnya salah).
+
+| Set | Isi | Dipakai untuk |
+|---|---|---|
+| [`eval/tanya_data.yml`](eval/tanya_data.yml) | 12 pertanyaan | pengembangan: kegagalannya dianalisis untuk memperbaiki prompt |
+| [`eval/tanya_data_uji.yml`](eval/tanya_data_uji.yml) | 10 pertanyaan baru | uji (held-out): tidak dipakai menyetel prompt, supaya skor tidak terlalu bagus karena "menghafal" set pengembangan |
+
+Hasil, `qwen2.5-coder:3b` di laptop (GTX 1650 4 GB):
+
+| Versi | Set pengembangan | Set uji | Catatan |
+|---|---|---|---|
+| v1 | 3/12 (25%), 10,8 dtk/pertanyaan | belum ada | 8 dari 9 kegagalan *salah diam*, jadi mekanisme perbaikan error tidak terpicu |
+| v2 | belum dijalankan | belum dijalankan | catatan per kolom, penjaga entitas, contoh few-shot tanpa filter yang ikut tersalin |
+
+Analisis kegagalan v1: salah kunci join (2), filter karangan atau tersalin dari contoh (2), menghitung ulang angka
+yang sudah ada sebagai kolom (2), salah tangkap maksud "per bulan"/"tertinggi" (2), tidak menolak pertanyaan di luar data (1).
+Detail tiap jawaban ada di [`eval/hasil/`](eval/hasil).
+
 ## Temuan
 
 Data 1 Jan 2020 – 12 Nov 2026, 34 provinsi, 1,24 juta baris harga subkomoditas.
@@ -101,6 +141,8 @@ sehingga peringkat "termurah/termahal" untuk provinsi tersebut perlu dibaca hati
 
 ## Menjalankan
 
+Data tidak disertakan di repo (sekitar 100 MB); jalankan `radar.extract` untuk mengambilnya dari PIHPS.
+
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
@@ -116,11 +158,28 @@ dbt compile --profiles-dir .    # SQL analisis siap jalan di target/compiled/rad
 dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir .   # dokumentasi & lineage
 ```
 
+Lapisan LLM butuh [Ollama](https://ollama.com) yang sedang berjalan:
+
+```bash
+ollama pull qwen2.5-coder:3b     # untuk SQL
+ollama pull qwen2.5:3b           # untuk narasi laporan
+
+python -m radar.llm.tanya "Provinsi mana yang paling mahal untuk cabai rawit merah?"
+python -m radar.llm.laporan                 # simpan ke laporan/laporan-mingguan-<tanggal>.md
+python -m radar.llm.evaluasi                # akurasi model pada set evaluasi
+python -m radar.llm.evaluasi --model qwen2.5:3b
+```
+
+Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_TEKS`. Jika VRAM sempit dan Ollama gagal dengan
+"CUDA out of memory", isi `RADAR_NUM_GPU` (mis. `20`) supaya sebagian lapisan model dijalankan di CPU.
+
+`python -m radar.llm.evaluasi --set eval/tanya_data_uji.yml --label v2` menjalankan set uji dan memberi label pada file hasil.
+
 ## Rencana
 
 1. ~~Extract & transform~~
 2. ~~Gudang data DuckDB + model dbt (skema bintang) + tes kualitas data~~
 3. Orkestrasi harian (Airflow/Dagster) + Docker
 4. Dashboard (tren, perbandingan provinsi, deteksi lonjakan harga)
-5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan)
+5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
 6. CI/CD (GitHub Actions) + deploy online

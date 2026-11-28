@@ -1,0 +1,74 @@
+# Set UJI (held-out) tanya-data. Ditulis 2026-11-28, SEBELUM hasil model versi kedua dilihat,
+# dan TIDAK dipakai untuk menyetel prompt. Prompt disetel memakai tanya_data.yml (set pengembangan),
+# jadi skor di set pengembangan cenderung terlalu bagus; skor di set ini yang lebih jujur.
+# Komoditas, provinsi, dan susunan kalimatnya sengaja berbeda dari set pengembangan dan dari contoh di prompt.
+
+- id: uji_nasional_tanggal
+  pertanyaan: Harga rata-rata nasional bawang putih ukuran sedang tanggal 1 Oktober 2026 berapa?
+  sql: |
+    select harga_rata2 from mart_harga_nasional
+    where komoditas = 'Bawang Putih Ukuran Sedang' and tanggal = date '2026-10-01'
+
+- id: uji_provinsi_termurah
+  pertanyaan: Di provinsi mana telur ayam ras segar paling murah pada tanggal terakhir data?
+  sql: |
+    select provinsi_termurah from mart_harga_nasional
+    where komoditas = 'Telur Ayam Ras Segar' and tanggal = (select max(tanggal) from mart_harga_nasional)
+
+- id: uji_rata_provinsi_tahun
+  pertanyaan: Berapa rata-rata harga gula pasir lokal di Papua sepanjang tahun 2025?
+  sql: |
+    select avg(f.harga) from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.provinsi = 'Papua' and k.komoditas = 'Gula Pasir Lokal' and year(f.tanggal) = 2025
+
+- id: uji_top3_termurah
+  pertanyaan: Tiga provinsi dengan rata-rata harga daging sapi kualitas 1 paling murah selama September 2026?
+  sql: |
+    select p.provinsi, avg(f.harga) as harga
+    from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where k.komoditas = 'Daging Sapi Kualitas 1'
+      and f.tanggal between date '2026-09-01' and date '2026-09-30'
+    group by 1 order by 2 asc limit 3
+  urut: true
+
+- id: uji_tren_tahunan
+  pertanyaan: Tampilkan rata-rata harga nasional beras kualitas medium I untuk setiap tahun dari 2022 sampai 2025.
+  sql: |
+    select year(tanggal) as tahun, avg(harga_rata2) as harga
+    from mart_harga_nasional
+    where komoditas = 'Beras Kualitas Medium I' and year(tanggal) between 2022 and 2025
+    group by 1 order by 1
+  urut: true
+
+- id: uji_lonjakan_provinsi
+  pertanyaan: Berapa kali harga bawang merah ukuran sedang melonjak di Jawa Tengah sepanjang data?
+  sql: |
+    select count(*) from mart_lonjakan_harga
+    where komoditas = 'Bawang Merah Ukuran Sedang' and provinsi = 'Jawa Tengah'
+
+- id: uji_lonjakan_terbesar
+  pertanyaan: Lonjakan harga terbesar sepanjang data terjadi untuk komoditas apa, di provinsi mana, dan tanggal berapa?
+  sql: |
+    select komoditas, provinsi, tanggal from mart_lonjakan_harga
+    order by naik_pct desc, tanggal limit 1
+
+- id: uji_provinsi_lapor_tanggal
+  pertanyaan: Pada 13 Agustus 2026, berapa provinsi yang mengirim data harga cabai merah besar?
+  sql: |
+    select jumlah_provinsi_lapor from mart_harga_nasional
+    where komoditas = 'Cabai Merah Besar' and tanggal = date '2026-08-13'
+
+- id: uji_rata_wilayah
+  pertanyaan: Berapa rata-rata harga minyak goreng kemasan bermerk 1 di wilayah Kalimantan selama Oktober 2026?
+  sql: |
+    select avg(f.harga) from fct_harga_harian f
+    join dim_provinsi p using (province_id) join dim_komoditas k using (komoditas_key)
+    where p.wilayah = 'Kalimantan' and k.komoditas = 'Minyak Goreng Kemasan Bermerk 1'
+      and f.tanggal between date '2026-10-01' and date '2026-10-31'
+
+- id: uji_tidak_bisa_dijawab
+  pertanyaan: Berapa ton produksi beras di Jawa Barat tahun 2025?
+  sql: |
+    select 'tidak bisa dijawab dari data' as pesan
