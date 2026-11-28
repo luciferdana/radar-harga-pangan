@@ -103,7 +103,7 @@ def tanya(
 
     for ke in range(1, maks_percobaan + 1):
         jawaban = llm(pesan)
-        hasil.detik += jawaban.detik
+        hasil.detik = round(hasil.detik + jawaban.detik, 1)
         hasil.percobaan = ke
         hasil.sql = ambil_sql(jawaban.teks)
         hasil.riwayat.append(hasil.sql)

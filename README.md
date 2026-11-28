@@ -103,11 +103,19 @@ Hasil, `qwen2.5-coder:3b` di laptop (GTX 1650 4 GB):
 | Versi | Set pengembangan | Set uji | Catatan |
 |---|---|---|---|
 | v1 | 3/12 (25%), 10,8 dtk/pertanyaan | belum ada | 8 dari 9 kegagalan *salah diam*, jadi mekanisme perbaikan error tidak terpicu |
-| v2 | belum dijalankan | belum dijalankan | catatan per kolom, penjaga entitas, contoh few-shot tanpa filter yang ikut tersalin |
+| v2 | 6/12 (50%), 11,4 dtk | **7/10 (70%)**, 9,5 dtk | catatan per kolom, penjaga entitas, contoh few-shot tanpa filter yang ikut tersalin |
 
 Analisis kegagalan v1: salah kunci join (2), filter karangan atau tersalin dari contoh (2), menghitung ulang angka
 yang sudah ada sebagai kolom (2), salah tangkap maksud "per bulan"/"tertinggi" (2), tidak menolak pertanyaan di luar data (1).
-Detail tiap jawaban ada di [`eval/hasil/`](eval/hasil).
+Temuan v2:
+- Penjaga entitas mengubah salah diam menjadi error yang bisa diperbaiki: di `uji_provinsi_lapor_tanggal` model memfilter
+  `komoditas_key` dengan nama, ditegur, lalu memperbaikinya dengan join dan menjawab benar.
+- Pesan penjaga menawarkan jalan keluar "jawab *tidak bisa dijawab*". Di dua soal model memilih menyerah, padahal cukup
+  mengganti `'Kalimantan Selatan'` (provinsi) dengan `'Kalimantan'` (wilayah). Ini kesalahan desain pesan, bukan model.
+- Sisa kegagalan: komoditas yang disebut di pertanyaan tidak difilter (2), join `mart_lonjakan_harga` lewat kolom yang tidak
+  ada (2), menghitung ulang kolom yang sudah tersedia (1), salah tangkap "kapan tertinggi" (1).
+
+Detail tiap jawaban (SQL tiap percobaan dan pesan error-nya) ada di [`eval/hasil/`](eval/hasil).
 
 ## Temuan
 
