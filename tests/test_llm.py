@@ -8,7 +8,7 @@ import pytest
 
 from radar.llm.db import EntitasTidakDikenal, SQLDitolak, ambil_sql, jalankan, koneksi, periksa_cakupan, periksa_entitas, periksa_sql
 from radar.llm.evaluasi import cocok
-from radar.llm.laporan import cek_angka, persen, rupiah
+from radar.llm.laporan import Butir, buat_laporan, cek_angka, cek_kaitan, persen, rupiah
 from radar.llm.ollama import Jawaban
 from radar.llm.tanya import tanya
 
@@ -217,3 +217,59 @@ def test_tanya_menyertakan_daftar_kolom_saat_kolom_tidak_ada(con):
 
     tanya("harga?", con, llm=llm_palsu, skema="(skema)", entitas={})
     assert "mart_harga_nasional: tanggal, komoditas, harga_rata2" in pesan_terkirim[1]
+
+
+# Narasi nyata dari qwen2.5:3b (laporan 27 Nov 2026) yang lolos cek_angka tetapi salah makna.
+BUTIR = [
+    Butir("Cabai Rawit Hijau", "perubahan", {"74.178", "71.783", "3,2"}, -1),
+    Butir("Cabai Merah Besar", "perubahan", {"66.296", "63.494", "4,2"}, -1),
+    Butir("Cabai Merah Keriting", "perubahan", {"82.911", "80.099", "3,4"}, -1),
+    Butir("Bawang Merah Ukuran Sedang", "perubahan", {"38.771", "39.162", "1,0"}, 1),
+    Butir("Cabai Rawit Hijau", "ketimpangan", {"4,5"}),
+]
+
+
+def test_cek_kaitan_lolos_untuk_kalimat_yang_benar():
+    narasi = ("Kenaikan terbesar terjadi pada bawang merah ukuran sedang, naik 1,0% dari Rp38.771 menjadi Rp39.162. "
+              "Cabai rawit hijau turun 3,2%. Ketimpangan tertinggi ada pada cabai rawit hijau, 4,5 kali lebih mahal.")
+    assert cek_kaitan(narasi, BUTIR) == []
+
+
+def test_cek_kaitan_menangkap_perubahan_yang_disebut_lonjakan():
+    narasi = "Cabai rawit hijau meraih lonjakan terbesar, dengan lonjakan harga mencapai 3,2%."
+    [m] = cek_kaitan(narasi, BUTIR)
+    assert "perubahan" in m and "lonjakan" in m
+
+
+def test_cek_kaitan_menangkap_angka_milik_komoditas_lain_dan_arah_terbalik():
+    # 3,4% milik Cabai Merah Keriting, bukan Cabai Merah Besar
+    assert cek_kaitan("Cabai merah besar turun sekitar 3,4%.", BUTIR)
+    # 3,2% adalah penurunan
+    assert "terbalik" in cek_kaitan("Cabai rawit hijau naik 3,2%.", BUTIR)[0]
+
+
+def test_laporan_meminta_perbaikan_sekali_jika_kaitan_salah(monkeypatch):
+    from radar.llm import laporan
+
+    kosong = pd.DataFrame(columns=["komoditas", "kejadian", "provinsi", "naik_pct"])
+    fakta = laporan.Fakta(
+        akhir=date(2026, 11, 27),
+        perubahan=pd.DataFrame({"komoditas": ["Cabai Rawit Hijau"], "minggu_lalu": [74178.0], "minggu_ini": [71783.0],
+                                "ubah_pct": [-3.23]}),
+        lonjakan_per_komoditas=kosong, lonjakan_terbesar=kosong,
+        ketimpangan=pd.DataFrame({"komoditas": ["Cabai Rawit Hijau"], "rasio": [4.5]}),
+    )
+    monkeypatch.setattr(laporan, "hitung_fakta", lambda con, akhir=None: fakta)
+    jawaban = iter([
+        "Cabai rawit hijau melonjak 3,2% di atas median.",  # angka perubahan disebut lonjakan
+        "Harga relatif stabil pekan ini.",
+    ])
+    pesan_terkirim = []
+
+    def palsu(pesan):
+        pesan_terkirim.append(pesan)
+        return Jawaban(teks=next(jawaban), detik=0.1, token_masuk=10, token_keluar=10)
+
+    teks, masalah = buat_laporan(None, llm=palsu, model="palsu")
+    assert len(pesan_terkirim) == 2 and "masalah" in pesan_terkirim[1][-1]["content"]
+    assert masalah == [] and "Harga relatif stabil" in teks

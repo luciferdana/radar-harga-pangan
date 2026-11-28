@@ -92,8 +92,21 @@ dijalankan. SQL selalu ditampilkan supaya jawabannya bisa diperiksa.
 | Pertanyaan di luar data | Model diminta menjawab "tidak bisa dijawab dari data" alih-alih mengarang |
 
 **2. Laporan mingguan** (`radar.llm.laporan`). SQL menghitung semua angka (perubahan harga 7 hari,
-lonjakan, ketimpangan); model hanya menulis narasinya. Setelah itu setiap angka di narasi dicocokkan
-dengan daftar fakta, dan angka yang tidak ditemukan ditandai di laporan.
+lonjakan, ketimpangan); model hanya menulis narasinya. Narasi lalu diperiksa dua lapis:
+
+| Pemeriksaan | Menangkap |
+|---|---|
+| `cek_angka` | angka di narasi yang tidak ada di daftar fakta (angka karangan) |
+| `cek_kaitan` | angka yang ada di data tetapi dipakai untuk hal yang salah: komoditas di kalimat bukan pemilik angka itu, angka perubahan mingguan disebut "lonjakan", atau arah naik/turun terbalik |
+
+Jika ada masalah, model diminta menulis ulang satu kali dengan daftar masalahnya; masalah yang tersisa ditampilkan di laporan.
+
+Temuan dari laporan 27 Nov 2026 dengan `qwen2.5:3b`: narasi pertama **lolos `cek_angka`** (semua angka ada di data)
+tetapi salah makna di 4 tempat. Fakta berbunyi "tidak ada lonjakan", namun model tetap menulis paragraf lonjakan dan
+mengisinya dengan angka penurunan mingguan, serta menyebut "cabai merah" untuk angka milik cabai rawit merah. `cek_kaitan`
+dibuat untuk kasus ini dan menandai keempatnya. Putaran perbaikan saja tidak cukup (model mengulang kesalahan yang
+sama), jadi perbaikannya struktural: bagian lonjakan tidak diberikan ke model jika kosong, dan kalimat "tidak ada
+lonjakan" ditulis oleh kode. Hasilnya: [laporan 27 Nov 2026](laporan/laporan-mingguan-2026-11-27.md), lolos kedua pemeriksaan.
 
 ### Evaluasi
 
@@ -265,5 +278,5 @@ Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka 
 2. ~~Gudang data DuckDB + model dbt (skema bintang) + tes kualitas data~~
 3. Orkestrasi harian (Airflow/Dagster) + Docker
 4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri), online di Vercel, data diperbarui otomatis setiap hari~~
-5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
+5. ~~LLM: laporan mingguan dengan dua lapis pemeriksaan angka + tanya data (8/10 di set uji held-out)~~, keduanya dengan model lokal; tanya-data di dashboard web *berikutnya* (butuh API LLM, Ollama tidak bisa di Vercel)
 6. ~~CI (GitHub Actions) + pembaruan data dan deploy harian terjadwal~~
