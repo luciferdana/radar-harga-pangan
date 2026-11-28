@@ -3,7 +3,7 @@
 Pipeline data harga pangan harian Indonesia: dari sumber publik, ke gudang data, ke dashboard dan laporan otomatis.
 
 > Status: tahap 1–2 (extract, transform, gudang data dbt + 28 tes) **selesai**. Tahap 5 (lapisan LLM) **sedang dikerjakan**:
-> kodenya jalan dan sudah dievaluasi, akurasinya masih rendah (lihat [Evaluasi](#evaluasi)). Tahap berikutnya ada di [Rencana](#rencana).
+> tanya-data sudah dievaluasi dalam tiga putaran: 8/10 benar di set uji held-out dengan model lokal 3B (lihat [Evaluasi](#evaluasi)). Tahap berikutnya ada di [Rencana](#rencana).
 
 ## Sumber data
 
@@ -81,7 +81,8 @@ dijalankan. SQL selalu ditampilkan supaya jawabannya bisa diperiksa.
 |---|---|
 | Model menulis query yang merusak data | Koneksi read-only dan tanpa akses file (perlindungan utama); hanya satu `SELECT`/`WITH`; maksimal 200 baris |
 | Model salah menulis nama kolom atau komoditas | Skema (dengan catatan per kolom), daftar komoditas, dan provinsi dimasukkan ke prompt; jika query gagal, pesan error dikirim balik untuk satu kali perbaikan |
-| Query jalan tapi memfilter nama yang tidak ada (mis. `wilayah = 'Sulawesi Selatan'`) sehingga hasilnya kosong tanpa error | Penjaga entitas: setiap nama di filter dicocokkan dengan dimensi sebelum query dijalankan; jika tidak ada, model diberi tahu nama mana yang salah dan diminta memperbaiki |
+| Query jalan tapi memfilter nama yang tidak ada (mis. `wilayah = 'Sulawesi Selatan'`) sehingga hasilnya kosong tanpa error | Penjaga entitas: setiap nama di filter dicocokkan persis (termasuk huruf besar) dengan dimensi sebelum query dijalankan; jika tidak ada, model diberi nama terdekat yang sah (`wilayah 'Sulawesi'`) dan diminta memperbaiki |
+| Komoditas atau provinsi yang disebut di pertanyaan lupa difilter, sehingga hasilnya angka semua komoditas | Cek cakupan: nama lengkap yang muncul di pertanyaan harus muncul di SQL |
 | Pertanyaan di luar data | Model diminta menjawab "tidak bisa dijawab dari data" alih-alih mengarang |
 
 **2. Laporan mingguan** (`radar.llm.laporan`). SQL menghitung semua angka (perubahan harga 7 hari,
@@ -96,14 +97,19 @@ Kegagalan dipisah menjadi *error* (pengguna melihat ada masalah) dan *salah diam
 | Set | Isi | Dipakai untuk |
 |---|---|---|
 | [`eval/tanya_data.yml`](eval/tanya_data.yml) | 12 pertanyaan | pengembangan: kegagalannya dianalisis untuk memperbaiki prompt |
-| [`eval/tanya_data_uji.yml`](eval/tanya_data_uji.yml) | 10 pertanyaan baru | uji (held-out): tidak dipakai menyetel prompt, supaya skor tidak terlalu bagus karena "menghafal" set pengembangan |
+| [`eval/tanya_data_uji.yml`](eval/tanya_data_uji.yml) | 10 pertanyaan baru | uji (held-out) untuk v2: tidak dipakai menyetel prompt, supaya skor tidak terlalu bagus karena "menghafal" set pengembangan |
+| [`eval/tanya_data_uji2.yml`](eval/tanya_data_uji2.yml) | 10 pertanyaan baru | uji (held-out) untuk v3: kegagalan di set uji pertama sudah dilihat saat menyusun v3, jadi set itu tidak bersih lagi. Set ini di-commit sebelum v3 dijalankan |
 
 Hasil, `qwen2.5-coder:3b` di laptop (GTX 1650 4 GB):
 
-| Versi | Set pengembangan | Set uji | Catatan |
-|---|---|---|---|
-| v1 | 3/12 (25%), 10,8 dtk/pertanyaan | belum ada | 8 dari 9 kegagalan *salah diam*, jadi mekanisme perbaikan error tidak terpicu |
-| v2 | 6/12 (50%), 11,4 dtk | **7/10 (70%)**, 9,5 dtk | catatan per kolom, penjaga entitas, contoh few-shot tanpa filter yang ikut tersalin |
+| Versi | Pengembangan (12) | Uji 1 (10) | Uji 2 (10) | Perubahan |
+|---|---|---|---|---|
+| v1 | 3/12, 10,8 dtk | – | – | prompt awal: skema + 2 contoh, satu kali perbaikan error |
+| v2 | 6/12, 11,4 dtk | **7/10**, 9,5 dtk | – | catatan per kolom, penjaga entitas, contoh few-shot tanpa filter yang ikut tersalin |
+| v3 | 7/12, 9,4 dtk | 9/10 *(tidak bersih)* | **8/10**, 8,4 dtk | saran nama terdekat, cek cakupan pertanyaan, daftar kolom saat kolom tidak ditemukan |
+
+Angka tebal adalah skor di set uji yang masih bersih saat versi itu dijalankan: angka inilah yang dipakai sebagai klaim.
+Skor set pengembangan lebih rendah karena berisi soal-soal yang memang dipilih dari kegagalan.
 
 Analisis kegagalan v1: salah kunci join (2), filter karangan atau tersalin dari contoh (2), menghitung ulang angka
 yang sudah ada sebagai kolom (2), salah tangkap maksud "per bulan"/"tertinggi" (2), tidak menolak pertanyaan di luar data (1).
@@ -114,6 +120,14 @@ Temuan v2:
   mengganti `'Kalimantan Selatan'` (provinsi) dengan `'Kalimantan'` (wilayah). Ini kesalahan desain pesan, bukan model.
 - Sisa kegagalan: komoditas yang disebut di pertanyaan tidak difilter (2), join `mart_lonjakan_harga` lewat kolom yang tidak
   ada (2), menghitung ulang kolom yang sudah tersedia (1), salah tangkap "kapan tertinggi" (1).
+
+Temuan v3:
+- Perbaikan lewat pesan error sekarang menyumbang sebagian besar kenaikan: di set uji 2, 2 dari 8 jawaban benar baru benar
+  setelah ditegur penjaga, dan tidak ada lagi jawaban yang menyerah ke "tidak bisa dijawab" padahal datanya ada.
+- Sisa kegagalan adalah logika yang tidak bisa ditangkap penjaga berbasis nama: membulatkan rasio 1,41 menjadi 1,
+  memakai `min(tanggal)` untuk "kapan terendah", menghitung `count(*)` padahal kolomnya tersedia, dan join
+  `mart_lonjakan_harga` lewat kolom yang tidak ada meski sudah diberi daftar kolom. Langkah berikutnya yang masuk akal
+  adalah model yang lebih besar, bukan aturan prompt tambahan yang hanya cocok untuk soal-soal ini.
 
 Detail tiap jawaban (SQL tiap percobaan dan pesan error-nya) ada di [`eval/hasil/`](eval/hasil).
 
@@ -181,7 +195,7 @@ python -m radar.llm.evaluasi --model qwen2.5:3b
 Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_TEKS`. Jika VRAM sempit dan Ollama gagal dengan
 "CUDA out of memory", isi `RADAR_NUM_GPU` (mis. `20`) supaya sebagian lapisan model dijalankan di CPU.
 
-`python -m radar.llm.evaluasi --set eval/tanya_data_uji.yml --label v2` menjalankan set uji dan memberi label pada file hasil.
+`python -m radar.llm.evaluasi --set eval/tanya_data_uji2.yml --label v3` menjalankan set uji dan memberi label pada file hasil.
 
 ## Rencana
 

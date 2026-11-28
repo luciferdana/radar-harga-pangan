@@ -1,0 +1,146 @@
+{
+  "model": "qwen2.5-coder:3b",
+  "set": "tanya_data_uji2.yml",
+  "label": "v3",
+  "tanggal": "2026-11-28",
+  "benar": 8,
+  "total": 10,
+  "kasus": [
+    {
+      "id": "uji2_nasional_kemarin",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 2,
+      "detik": 13.5,
+      "sql": "select avg(harga) as harga_rata2\nfrom fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\nwhere k.komoditas = 'Cabai Rawit Hijau'\n  and tanggal = '2026-11-10'",
+      "error": null,
+      "error_sebelumnya": [
+        "komoditas_key bukan nama, jadi komoditas_key = 'cabai_rawit_hijau' tidak akan cocok. Join dim_komoditas using (komoditas_key) lalu filter nama-nya."
+      ],
+      "riwayat_sql": [
+        "select avg(harga) as harga_rata2\nfrom fct_harga_harian\nwhere komoditas_key = 'cabai_rawit_hijau'\n  and tanggal = '2026-11-10'",
+        "select avg(harga) as harga_rata2\nfrom fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\nwhere k.komoditas = 'Cabai Rawit Hijau'\n  and tanggal = '2026-11-10'"
+      ]
+    },
+    {
+      "id": "uji2_termahal_tanggal",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 5.9,
+      "sql": "select provinsi_termahal from mart_harga_nasional\nwhere komoditas = 'Gula Pasir Kualitas Premium'\n  and tanggal = '2026-10-09'",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select provinsi_termahal from mart_harga_nasional\nwhere komoditas = 'Gula Pasir Kualitas Premium'\n  and tanggal = '2026-10-09'"
+      ]
+    },
+    {
+      "id": "uji2_harga_provinsi",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 2,
+      "detik": 16.6,
+      "sql": "select harga from fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\njoin dim_provinsi p on fct_harga_harian.province_id = p.province_id\nwhere k.komoditas = 'Daging Ayam Ras Segar' and p.provinsi = 'Sulawesi Utara'\n  and date_trunc('day', fct_harga_harian.tanggal) = '2026-11-05'",
+      "error": null,
+      "error_sebelumnya": [
+        "komoditas_key bukan nama, jadi komoditas_key = 'daging_ayam_ras_segar' tidak akan cocok. Join dim_komoditas using (komoditas_key) lalu filter nama-nya."
+      ],
+      "riwayat_sql": [
+        "select harga from fct_harga_harian\nwhere komoditas_key = 'daging_ayam_ras_segar' and province_id = (select province_id from dim_provinsi where provinsi = 'Sulawesi Utara')\n  and tanggal = '2026-11-05'",
+        "select harga from fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\njoin dim_provinsi p on fct_harga_harian.province_id = p.province_id\nwhere k.komoditas = 'Daging Ayam Ras Segar' and p.provinsi = 'Sulawesi Utara'\n  and date_trunc('day', fct_harga_harian.tanggal) = '2026-11-05'"
+      ]
+    },
+    {
+      "id": "uji2_bulanan_provinsi",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 10.5,
+      "sql": "select month(f.tanggal) as bulan, round(avg(f.harga)) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Beras Kualitas Bawah II' and p.provinsi = 'Nusa Tenggara Barat'\n  and year(f.tanggal) = 2026 and month(f.tanggal) between 1 and 6\ngroup by 1 order by 1",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select month(f.tanggal) as bulan, round(avg(f.harga)) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Beras Kualitas Bawah II' and p.provinsi = 'Nusa Tenggara Barat'\n  and year(f.tanggal) = 2026 and month(f.tanggal) between 1 and 6\ngroup by 1 order by 1"
+      ]
+    },
+    {
+      "id": "uji2_top5_wilayah",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 9.2,
+      "sql": "select p.provinsi, round(avg(f.harga)) as harga_termahal\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Cabai Merah Keriting' and p.wilayah = 'Sumatera' and month(f.tanggal) = 8 and year(f.tanggal) = 2026\ngroup by 1\norder by 2 desc\nlimit 5",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select p.provinsi, round(avg(f.harga)) as harga_termahal\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Cabai Merah Keriting' and p.wilayah = 'Sumatera' and month(f.tanggal) = 8 and year(f.tanggal) = 2026\ngroup by 1\norder by 2 desc\nlimit 5"
+      ]
+    },
+    {
+      "id": "uji2_lonjakan_tahun",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 5.2,
+      "sql": "select count(*) as jumlah_kejadian\nfrom mart_lonjakan_harga\nwhere komoditas = 'Bawang Putih Ukuran Sedang' and year(tanggal) = 2024",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select count(*) as jumlah_kejadian\nfrom mart_lonjakan_harga\nwhere komoditas = 'Bawang Putih Ukuran Sedang' and year(tanggal) = 2024"
+      ]
+    },
+    {
+      "id": "uji2_provinsi_paling_sering_melonjak",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 5.8,
+      "sql": "select provinsi, count(*) as jumlah_laporan\nfrom mart_lonjakan_harga\nwhere komoditas = 'Cabai Rawit Merah'\ngroup by 1\norder by 2 desc\nlimit 1",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select provinsi, count(*) as jumlah_laporan\nfrom mart_lonjakan_harga\nwhere komoditas = 'Cabai Rawit Merah'\ngroup by 1\norder by 2 desc\nlimit 1"
+      ]
+    },
+    {
+      "id": "uji2_rasio_tanggal",
+      "status": "salah diam",
+      "benar": false,
+      "percobaan": 1,
+      "detik": 6.5,
+      "sql": "select round(mart_harga_nasional.rasio_termahal_termurah) as rasio\nfrom mart_harga_nasional\nwhere komoditas = 'Daging Sapi Kualitas 2'\n  and tanggal = '2026-11-03'",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select round(mart_harga_nasional.rasio_termahal_termurah) as rasio\nfrom mart_harga_nasional\nwhere komoditas = 'Daging Sapi Kualitas 2'\n  and tanggal = '2026-11-03'"
+      ]
+    },
+    {
+      "id": "uji2_terendah_tahun",
+      "status": "salah diam",
+      "benar": false,
+      "percobaan": 1,
+      "detik": 6.6,
+      "sql": "select tanggal, harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Minyak Goreng Kemasan Bermerk 2'\n  and tanggal = (select min(tanggal) from mart_harga_nasional\n                 where year(tanggal) = 2025)",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select tanggal, harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Minyak Goreng Kemasan Bermerk 2'\n  and tanggal = (select min(tanggal) from mart_harga_nasional\n                 where year(tanggal) = 2025)"
+      ]
+    },
+    {
+      "id": "uji2_tidak_bisa_dijawab",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 3.9,
+      "sql": "select 'tidak bisa dijawab dari data' as pesan",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select 'tidak bisa dijawab dari data' as pesan"
+      ]
+    }
+  ]
+}

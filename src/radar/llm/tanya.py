@@ -20,7 +20,17 @@ import duckdb
 import pandas as pd
 
 from radar.llm import ollama
-from radar.llm.db import SQLDitolak, ambil_sql, deskripsi_skema, jalankan, koneksi, nilai_entitas, periksa_entitas
+from radar.llm.db import (
+    SQLDitolak,
+    ambil_sql,
+    deskripsi_skema,
+    jalankan,
+    koneksi,
+    nilai_entitas,
+    periksa_cakupan,
+    periksa_entitas,
+    petunjuk_kolom,
+)
 
 # Contoh dipilih untuk mengajarkan POLA, bukan menjawab pertanyaan evaluasi:
 #   1. angka nasional dari mart (tanpa join);
@@ -109,6 +119,7 @@ def tanya(
         hasil.riwayat.append(hasil.sql)
         try:
             periksa_entitas(hasil.sql, entitas)
+            periksa_cakupan(pertanyaan, hasil.sql, entitas)
             hasil.data = jalankan(con, hasil.sql)
             hasil.error = None
             return hasil
@@ -116,9 +127,11 @@ def tanya(
             hasil.error = str(e).splitlines()[0]
             hasil.errors.append(hasil.error)
             hasil.data = None
+            # Error "kolom tidak ada" dari DuckDB tidak menyebut kolom mana yang ada; tanpa itu model menebak lagi.
+            petunjuk = petunjuk_kolom(hasil.sql, con) if isinstance(e, duckdb.BinderException) else ""
             pesan += [
                 {"role": "assistant", "content": jawaban.teks},
-                {"role": "user", "content": f"Query itu gagal dengan error:\n{hasil.error}\nPerbaiki dan tulis ulang query-nya."},
+                {"role": "user", "content": f"Query itu gagal dengan error:\n{hasil.error}{petunjuk}\nPerbaiki dan tulis ulang query-nya."},
             ]
     return hasil
 

@@ -14,6 +14,7 @@ wilayah = 'Sulawesi Selatan' tetap jalan dan mengembalikan 0 baris tanpa error, 
 
 from __future__ import annotations
 
+import difflib
 import re
 from pathlib import Path
 
@@ -106,8 +107,8 @@ def periksa_sql(sql: str) -> str:
 
 
 def nilai_entitas(con: duckdb.DuckDBPyConnection) -> dict[str, set[str]]:
-    """Semua nama yang sah per jenis entitas, dalam huruf kecil supaya pembandingan tidak peka huruf besar."""
-    ambil = lambda q: {r[0].lower() for r in con.sql(q).fetchall()}
+    """Semua nama yang sah per jenis entitas, persis seperti di data."""
+    ambil = lambda q: {r[0] for r in con.sql(q).fetchall()}
     return {
         "komoditas": ambil("select distinct komoditas from dim_komoditas"),
         "kategori": ambil("select distinct kategori from dim_komoditas"),
@@ -140,18 +141,74 @@ def periksa_entitas(sql: str, sah: dict[str, set[str]]) -> None:
         if jenis not in sah:
             continue
         literal = re.findall(r"'([^']*)'", m.group(2) or m.group(3) or "")
-        salah += [(jenis, v) for v in literal if v.lower() not in sah[jenis]]
-    if salah:
-        def jelaskan(jenis: str, v: str) -> str:
-            lain = [j for j, nama in sah.items() if j != jenis and v.lower() in nama]
-            return f"{jenis} '{v}'" + (f" (itu nama {lain[0]}, bukan {jenis})" if lain else "")
+        # Persis, termasuk huruf besar: '=' di DuckDB peka huruf besar, jadi 'cabai rawit merah' tidak cocok.
+        salah += [(jenis, v) for v in literal if v not in sah[jenis]]
+    if not salah:
+        return
 
-        rincian = "; ".join(jelaskan(jenis, v) for jenis, v in salah)
-        raise EntitasTidakDikenal(
-            f"Nilai ini tidak ada di data: {rincian}. Pakai nama persis dari daftar di skema, "
-            "hapus filter yang tidak diminta pertanyaan, atau jika barangnya memang tidak ada di data "
-            "jawab dengan select 'tidak bisa dijawab dari data' as pesan."
+    # Versi v2 selalu menawarkan "jawab tidak bisa dijawab", dan model memilih menyerah padahal cukup mengganti
+    # nama. Sekarang tawaran itu hanya muncul jika tidak ada nama yang mirip sama sekali.
+    saran, tak_dikenal = [], []
+    for jenis, v in salah:
+        if s := _nama_terdekat(v, sah[jenis]):
+            lain = next((j for j, nama in sah.items() if j != jenis and v.lower() in {n.lower() for n in nama}), None)
+            sebab = f"'{v}' adalah nama {lain}, bukan {jenis}" if lain else f"{jenis} '{v}' tidak ada"
+            saran.append(f"{sebab}; ganti dengan {jenis} '{s}'")
+        else:
+            tak_dikenal.append(f"{jenis} '{v}'")
+    pesan = "; ".join(saran)
+    if tak_dikenal:
+        pesan += ("; " if pesan else "") + (
+            f"{', '.join(tak_dikenal)} tidak ada di data. Jika pertanyaan memang menanyakan barang atau daerah yang tidak "
+            "ada di data, jawab dengan select 'tidak bisa dijawab dari data' as pesan"
         )
+    raise EntitasTidakDikenal(pesan + ".")
+
+
+def _nama_terdekat(v: str, pilihan: set[str]) -> str | None:
+    """Nama sah yang paling mirip (abaikan huruf besar), mis. 'Kalimantan Selatan' -> 'Kalimantan' untuk wilayah."""
+    peta = {p.lower(): p for p in pilihan}
+    if v.lower() in peta:
+        return peta[v.lower()]
+    # Nama sah yang menjadi bagian dari nilai (wilayah 'Kalimantan' di dalam 'Kalimantan Selatan') diutamakan.
+    bagian = [p for k, p in peta.items() if k in v.lower()]
+    if bagian:
+        return max(bagian, key=len)
+    mirip = difflib.get_close_matches(v.lower(), list(peta), n=1, cutoff=0.6)
+    return peta[mirip[0]] if mirip else None
+
+
+def periksa_cakupan(pertanyaan: str, sql: str, sah: dict[str, set[str]]) -> None:
+    """Komoditas dan provinsi yang disebut di pertanyaan harus muncul di SQL.
+
+    Menangkap kesalahan diam yang sering terjadi: model menghitung lonjakan di Jawa Tengah tetapi lupa memfilter
+    komoditas yang ditanyakan, sehingga hasilnya angka semua komoditas. Jawaban penolakan tidak diperiksa.
+    """
+    if "tidak bisa dijawab" in sql.lower():
+        return
+    q, s = pertanyaan.lower(), sql.lower()
+    hilang = [
+        f"{jenis} '{nama}'"
+        for jenis in ("komoditas", "provinsi")
+        for nama in sorted(sah.get(jenis, ()))
+        if nama.lower() in q and nama.lower() not in s
+    ]
+    if hilang:
+        raise EntitasTidakDikenal(
+            f"Pertanyaan menyebut {', '.join(hilang)}, tetapi query tidak memfilternya. Tambahkan filter itu."
+        )
+
+
+def petunjuk_kolom(sql: str, con: duckdb.DuckDBPyConnection) -> str:
+    """Daftar kolom tabel yang dipakai query, untuk ditempel ke pesan error 'kolom tidak ditemukan'."""
+    dipakai = [t for t in TABEL if re.search(rf"\b{t}\b", sql, re.IGNORECASE)]
+    baris = []
+    for t in dipakai:
+        kolom = [r[0] for r in con.sql(
+            f"select column_name from information_schema.columns where table_name = '{t}' order by ordinal_position"
+        ).fetchall()]
+        baris.append(f"{t}: {', '.join(kolom)}")
+    return "\nKolom yang ada:\n" + "\n".join(baris) if baris else ""
 
 
 def jalankan(con: duckdb.DuckDBPyConnection, sql: str) -> pd.DataFrame:

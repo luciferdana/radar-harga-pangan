@@ -1,0 +1,153 @@
+{
+  "model": "qwen2.5-coder:3b",
+  "set": "tanya_data_uji.yml",
+  "label": "v3",
+  "tanggal": "2026-11-28",
+  "benar": 9,
+  "total": 10,
+  "kasus": [
+    {
+      "id": "uji_nasional_tanggal",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 5.7,
+      "sql": "select avg(harga_rata2) as harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Bawang Putih Ukuran Sedang' and tanggal = '2026-10-01'",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select avg(harga_rata2) as harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Bawang Putih Ukuran Sedang' and tanggal = '2026-10-01'"
+      ]
+    },
+    {
+      "id": "uji_provinsi_termurah",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 5.6,
+      "sql": "select provinsi_termurah from mart_harga_nasional\nwhere komoditas = 'Telur Ayam Ras Segar'\n  and tanggal = (select max(tanggal) from mart_harga_nasional)",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select provinsi_termurah from mart_harga_nasional\nwhere komoditas = 'Telur Ayam Ras Segar'\n  and tanggal = (select max(tanggal) from mart_harga_nasional)"
+      ]
+    },
+    {
+      "id": "uji_rata_provinsi_tahun",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 8.2,
+      "sql": "select avg(harga) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Gula Pasir Lokal' and p.provinsi = 'Papua'\n  and year(f.tanggal) = 2025",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select avg(harga) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Gula Pasir Lokal' and p.provinsi = 'Papua'\n  and year(f.tanggal) = 2025"
+      ]
+    },
+    {
+      "id": "uji_top3_termurah",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 8.9,
+      "sql": "select p.provinsi, round(avg(f.harga)) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Daging Sapi Kualitas 1' and month(f.tanggal) = 9 and year(f.tanggal) = 2026\ngroup by 1\norder by 2\nlimit 3",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select p.provinsi, round(avg(f.harga)) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Daging Sapi Kualitas 1' and month(f.tanggal) = 9 and year(f.tanggal) = 2026\ngroup by 1\norder by 2\nlimit 3"
+      ]
+    },
+    {
+      "id": "uji_tren_tahunan",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 6.6,
+      "sql": "select year(tanggal) as tahun, round(avg(harga_rata2)) as harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Beras Kualitas Medium I'\n  and year(tanggal) between 2022 and 2025\ngroup by 1",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select year(tanggal) as tahun, round(avg(harga_rata2)) as harga_rata2\nfrom mart_harga_nasional\nwhere komoditas = 'Beras Kualitas Medium I'\n  and year(tanggal) between 2022 and 2025\ngroup by 1"
+      ]
+    },
+    {
+      "id": "uji_lonjakan_provinsi",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 2,
+      "detik": 9.9,
+      "sql": "select count(*) as jumlah_lonjakan\nfrom mart_lonjakan_harga\nwhere provinsi = 'Jawa Tengah' and komoditas = 'Bawang Merah Ukuran Sedang'",
+      "error": null,
+      "error_sebelumnya": [
+        "Pertanyaan menyebut komoditas 'Bawang Merah Ukuran Sedang', tetapi query tidak memfilternya. Tambahkan filter itu."
+      ],
+      "riwayat_sql": [
+        "select count(*) as jumlah_lonjakan\nfrom mart_lonjakan_harga\nwhere provinsi = 'Jawa Tengah'",
+        "select count(*) as jumlah_lonjakan\nfrom mart_lonjakan_harga\nwhere provinsi = 'Jawa Tengah' and komoditas = 'Bawang Merah Ukuran Sedang'"
+      ]
+    },
+    {
+      "id": "uji_lonjakan_terbesar",
+      "status": "error",
+      "benar": false,
+      "percobaan": 2,
+      "detik": 15.3,
+      "sql": "select k.komoditas, p.provinsi, f.tanggal, f.harga, f.naik_pct\nfrom mart_lonjakan_harga f\njoin dim_provinsi p using (provinsi)\njoin dim_komoditas k on f.komoditas_key = k.komoditas_key\norder by f.naik_pct desc\nlimit 1",
+      "error": "Binder Error: Table \"f\" does not have a column named \"komoditas_key\"",
+      "error_sebelumnya": [
+        "Binder Error: Column \"komoditas_key\" does not exist on left side of join!",
+        "Binder Error: Table \"f\" does not have a column named \"komoditas_key\""
+      ],
+      "riwayat_sql": [
+        "select k.komoditas, p.provinsi, f.tanggal, f.harga, f.naik_pct\nfrom mart_lonjakan_harga f\njoin dim_provinsi p using (provinsi)\njoin dim_komoditas k using (komoditas_key)\norder by f.naik_pct desc\nlimit 1",
+        "select k.komoditas, p.provinsi, f.tanggal, f.harga, f.naik_pct\nfrom mart_lonjakan_harga f\njoin dim_provinsi p using (provinsi)\njoin dim_komoditas k on f.komoditas_key = k.komoditas_key\norder by f.naik_pct desc\nlimit 1"
+      ]
+    },
+    {
+      "id": "uji_provinsi_lapor_tanggal",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 2,
+      "detik": 13.1,
+      "sql": "select count(*) as jumlah_provinsi_lapor\nfrom fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\nwhere k.komoditas = 'Cabai Merah Besar'\n  and tanggal = '2026-08-13'",
+      "error": null,
+      "error_sebelumnya": [
+        "komoditas_key bukan nama, jadi komoditas_key = 'cabai_merah_besar' tidak akan cocok. Join dim_komoditas using (komoditas_key) lalu filter nama-nya."
+      ],
+      "riwayat_sql": [
+        "select count(*) as jumlah_provinsi_lapor\nfrom fct_harga_harian\nwhere komoditas_key = 'cabai_merah_besar'\n  and tanggal = '2026-08-13'",
+        "select count(*) as jumlah_provinsi_lapor\nfrom fct_harga_harian\njoin dim_komoditas k on fct_harga_harian.komoditas_key = k.komoditas_key\nwhere k.komoditas = 'Cabai Merah Besar'\n  and tanggal = '2026-08-13'"
+      ]
+    },
+    {
+      "id": "uji_rata_wilayah",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 2,
+      "detik": 18.2,
+      "sql": "select avg(f.harga) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Minyak Goreng Kemasan Bermerk 1' and p.wilayah = 'Kalimantan'\n  and month(f.tanggal) = 10 and year(f.tanggal) = 2026",
+      "error": null,
+      "error_sebelumnya": [
+        "'Kalimantan Selatan' adalah nama provinsi, bukan wilayah; ganti dengan wilayah 'Kalimantan'."
+      ],
+      "riwayat_sql": [
+        "select avg(f.harga) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Minyak Goreng Kemasan Bermerk 1' and p.wilayah = 'Kalimantan Selatan'\n  and month(f.tanggal) = 10 and year(f.tanggal) = 2026",
+        "select avg(f.harga) as harga_rata2\nfrom fct_harga_harian f\njoin dim_provinsi p using (province_id)\njoin dim_komoditas k using (komoditas_key)\nwhere k.komoditas = 'Minyak Goreng Kemasan Bermerk 1' and p.wilayah = 'Kalimantan'\n  and month(f.tanggal) = 10 and year(f.tanggal) = 2026"
+      ]
+    },
+    {
+      "id": "uji_tidak_bisa_dijawab",
+      "status": "benar",
+      "benar": true,
+      "percobaan": 1,
+      "detik": 3.9,
+      "sql": "select 'tidak bisa dijawab dari data' as pesan",
+      "error": null,
+      "error_sebelumnya": [],
+      "riwayat_sql": [
+        "select 'tidak bisa dijawab dari data' as pesan"
+      ]
+    }
+  ]
+}

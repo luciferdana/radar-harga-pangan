@@ -6,7 +6,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-from radar.llm.db import EntitasTidakDikenal, SQLDitolak, ambil_sql, jalankan, koneksi, periksa_entitas, periksa_sql
+from radar.llm.db import EntitasTidakDikenal, SQLDitolak, ambil_sql, jalankan, koneksi, periksa_cakupan, periksa_entitas, periksa_sql
 from radar.llm.evaluasi import cocok
 from radar.llm.laporan import cek_angka, persen, rupiah
 from radar.llm.ollama import Jawaban
@@ -107,10 +107,10 @@ def test_cocok_tanggal():
 
 
 SAH = {
-    "komoditas": {"cabai rawit merah", "beras kualitas medium i"},
-    "kategori": {"cabai rawit", "beras"},
-    "provinsi": {"dki jakarta", "jawa tengah"},
-    "wilayah": {"jawa", "sulawesi"},
+    "komoditas": {"Cabai Rawit Merah", "Beras Kualitas Medium I", "Bawang Merah Ukuran Sedang"},
+    "kategori": {"Cabai Rawit", "Beras"},
+    "provinsi": {"DKI Jakarta", "Jawa Tengah", "Kalimantan Selatan"},
+    "wilayah": {"Jawa", "Sulawesi", "Kalimantan"},
 }
 
 
@@ -122,6 +122,8 @@ SAH = {
         "select count(*) from mart_lonjakan_harga where wilayah = 'Sulawesi Selatan' and komoditas = 'Cabai Rawit Merah'",
         "select harga from fct_harga_harian where komoditas_key = 'Bensin Pertalite'",
         "select * from fct_harga_harian f join dim_provinsi p using (province_id) where p.provinsi in ('DKI Jakarta', 'Jakarta')",
+        # '=' di DuckDB peka huruf besar: huruf kecil semua akan menghasilkan 0 baris.
+        "select * from mart_harga_nasional where komoditas = 'cabai rawit merah'",
     ],
 )
 def test_periksa_entitas_menolak_nama_yang_tidak_ada(sql):
@@ -133,7 +135,6 @@ def test_periksa_entitas_menolak_nama_yang_tidak_ada(sql):
     "sql",
     [
         "select * from mart_harga_nasional where komoditas = 'Cabai Rawit Merah'",
-        "select * from mart_harga_nasional where KOMODITAS = 'cabai rawit merah'",  # tidak peka huruf besar
         "select * from x p where p.wilayah in ('Jawa', 'Sulawesi') and kategori = 'Beras'",
         "select provinsi_termahal from mart_harga_nasional where komoditas = 'Cabai Rawit Merah'",
         "select 'tidak bisa dijawab dari data' as pesan",
@@ -143,9 +144,48 @@ def test_periksa_entitas_meloloskan_nama_yang_sah(sql):
     periksa_entitas(sql, SAH)
 
 
-def test_periksa_entitas_menjelaskan_jenis_yang_tertukar():
-    with pytest.raises(EntitasTidakDikenal, match="itu nama provinsi, bukan wilayah"):
-        periksa_entitas("select * from mart_lonjakan_harga where wilayah = 'Jawa Tengah'", SAH)
+@pytest.mark.parametrize(
+    "sql, saran",
+    [
+        # Dua kasus nyata dari evaluasi v2: model menulis provinsi di kolom wilayah lalu memilih menyerah.
+        ("select * from f where p.wilayah = 'Kalimantan Selatan'", "'Kalimantan Selatan' adalah nama provinsi, bukan wilayah; ganti dengan wilayah 'Kalimantan'"),
+        ("select * from mart_lonjakan_harga where wilayah = 'Sulawesi Selatan'", "ganti dengan wilayah 'Sulawesi'"),
+        ("select * from m where komoditas = 'cabai rawit merah'", "ganti dengan komoditas 'Cabai Rawit Merah'"),
+        ("select * from f where p.provinsi = 'Jakarta'", "ganti dengan provinsi 'DKI Jakarta'"),
+    ],
+)
+def test_periksa_entitas_menyarankan_nama_terdekat_tanpa_tawaran_menyerah(sql, saran):
+    with pytest.raises(EntitasTidakDikenal) as e:
+        periksa_entitas(sql, SAH)
+    assert saran in str(e.value)
+    assert "tidak bisa dijawab" not in str(e.value)
+
+
+def test_periksa_entitas_menawarkan_penolakan_hanya_jika_tidak_ada_yang_mirip():
+    with pytest.raises(EntitasTidakDikenal, match="tidak bisa dijawab"):
+        periksa_entitas("select * from m where komoditas = 'Bensin Pertalite'", SAH)
+
+
+def test_periksa_cakupan_menangkap_komoditas_yang_lupa_difilter():
+    # Kasus nyata dari evaluasi v2: lonjakan dihitung untuk semua komoditas, bukan hanya bawang merah.
+    with pytest.raises(EntitasTidakDikenal, match="Bawang Merah Ukuran Sedang"):
+        periksa_cakupan(
+            "Berapa kali harga bawang merah ukuran sedang melonjak di Jawa Tengah?",
+            "select count(*) from mart_lonjakan_harga where provinsi = 'Jawa Tengah'",
+            SAH,
+        )
+
+
+@pytest.mark.parametrize(
+    "pertanyaan, sql",
+    [
+        ("Harga cabai rawit merah di DKI Jakarta?", "select * from f where k.komoditas = 'Cabai Rawit Merah' and p.provinsi = 'DKI Jakarta'"),
+        ("Berapa produksi beras di Jawa Tengah?", "select 'tidak bisa dijawab dari data' as pesan"),  # penolakan tidak diperiksa
+        ("Harga cabai di Jakarta?", "select 1"),  # tidak menyebut nama lengkap, jadi tidak ada yang diwajibkan
+    ],
+)
+def test_periksa_cakupan_meloloskan(pertanyaan, sql):
+    periksa_cakupan(pertanyaan, sql, SAH)
 
 
 def test_tanya_mengirim_pesan_entitas_ke_model(con):
@@ -159,6 +199,21 @@ def test_tanya_mengirim_pesan_entitas_ke_model(con):
         pesan_terkirim.append(pesan[-1]["content"])
         return Jawaban(next(jawaban), 0.1, None, None)
 
-    h = tanya("harga telur?", con, llm=llm_palsu, skema="(skema)", entitas={"komoditas": {"telur ayam ras segar"}})
+    h = tanya("harga telur?", con, llm=llm_palsu, skema="(skema)", entitas={"komoditas": {"Telur Ayam Ras Segar"}})
     assert h.error is None and h.percobaan == 2 and h.data.iloc[0, 0] == 29100
-    assert "'Telur Ayam'" in pesan_terkirim[1]  # model diberi tahu nama mana yang salah
+    assert "ganti dengan komoditas 'Telur Ayam Ras Segar'" in pesan_terkirim[1]
+
+
+def test_tanya_menyertakan_daftar_kolom_saat_kolom_tidak_ada(con):
+    jawaban = iter([
+        "```sql\nselect harga from mart_harga_nasional\n```",
+        "```sql\nselect max(harga_rata2) from mart_harga_nasional\n```",
+    ])
+    pesan_terkirim = []
+
+    def llm_palsu(pesan):
+        pesan_terkirim.append(pesan[-1]["content"])
+        return Jawaban(next(jawaban), 0.1, None, None)
+
+    tanya("harga?", con, llm=llm_palsu, skema="(skema)", entitas={})
+    assert "mart_harga_nasional: tanggal, komoditas, harga_rata2" in pesan_terkirim[1]
