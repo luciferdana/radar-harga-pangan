@@ -226,8 +226,14 @@ Dokumentasi interaktif ada di `/docs` (dibuat otomatis oleh FastAPI).
 
 **Hosting (Vercel).** FastAPI berjalan sebagai fungsi serverless Python, `public/` dilayani CDN. Gudang data tidak ada di
 git, jadi deploy dilakukan dengan Vercel CLI dari mesin yang memiliki `data/radar.duckdb`; [`.vercelignore`](.vercelignore)
-berupa daftar izin sehingga yang terunggah hanya API, frontend hasil build, dan gudang data (sekitar 45 MB). Data saat ini
-diperbarui manual (terakhir sampai 12 Nov 2026).
+berupa daftar izin sehingga yang terunggah hanya API, frontend hasil build, dan gudang data (sekitar 45 MB).
+
+**Pembaruan harian.** [Workflow terjadwal](.github/workflows/perbarui-data.yml) berjalan setiap hari pukul 19.00 WIB:
+unduh tabel staging terakhir (disimpan sebagai aset rilis [`data`](https://github.com/luciferdana/radar-harga-pangan/releases/tag/data),
+bukan di git) → ambil 2 bulan terakhir dari PIHPS → `transform --gabung` (baris baru menimpa baris lama berkunci sama,
+jadi revisi harga ikut masuk) → `dbt build` dengan 28 tes → tes API → build frontend → deploy ke Vercel → unggah
+tabel staging baru. Jika tidak ada data baru (akhir pekan, libur) deploy dilewati; jika PIHPS atau tes gagal, job
+berhenti sebelum deploy sehingga dashboard tetap memakai data terakhir yang lolos tes.
 
 ```bash
 cd web && npm ci && npm run build && cd ..     # build frontend ke public/
@@ -254,6 +260,6 @@ Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka 
 1. ~~Extract & transform~~
 2. ~~Gudang data DuckDB + model dbt (skema bintang) + tes kualitas data~~
 3. Orkestrasi harian (Airflow/Dagster) + Docker
-4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri), online di Vercel~~; pembaruan data harian otomatis *berikutnya*
+4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri), online di Vercel, data diperbarui otomatis setiap hari~~
 5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
-6. ~~CI (GitHub Actions)~~ + deploy online (CD)
+6. ~~CI (GitHub Actions) + pembaruan data dan deploy harian terjadwal~~
