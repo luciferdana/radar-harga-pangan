@@ -6,6 +6,8 @@ Pipeline data harga pangan harian Indonesia: dari sumber publik, ke gudang data,
 
 **Dashboard: [radar-harga-pangan.vercel.app](https://radar-harga-pangan.vercel.app)** · API: [/docs](https://radar-harga-pangan.vercel.app/docs)
 
+[![Dashboard Radar Harga Pangan: harga nasional cabai rawit merah, perubahan 7/30/365 hari, dan grafik tren 3 tahun](docs/dashboard.jpg)](https://radar-harga-pangan.vercel.app)
+
 > Status: tahap 1–2 (extract, transform, gudang data dbt + 28 tes) **selesai**. Tahap 5 (lapisan LLM) **sedang dikerjakan**:
 > tanya-data sudah dievaluasi dalam tiga putaran: 8/10 benar di set uji held-out dengan model lokal 3B (lihat [Evaluasi](#evaluasi)). Tahap berikutnya ada di [Rencana](#rencana).
 
