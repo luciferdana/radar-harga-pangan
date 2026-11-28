@@ -28,8 +28,8 @@ jobs:
       PYTHONPATH: src
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -75,7 +75,7 @@ jobs:
           print(f"Data sampai {m['tanggal_akhir']}, {m['jumlah_baris']:,} baris.")
           PY
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.cek.outputs.berubah == 'true'
         with:
           node-version: "22"

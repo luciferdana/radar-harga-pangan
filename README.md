@@ -226,7 +226,9 @@ Dokumentasi interaktif ada di `/docs` (dibuat otomatis oleh FastAPI).
 
 **Hosting (Vercel).** FastAPI berjalan sebagai fungsi serverless Python, `public/` dilayani CDN. Gudang data tidak ada di
 git, jadi deploy dilakukan dengan Vercel CLI dari mesin yang memiliki `data/radar.duckdb`; [`.vercelignore`](.vercelignore)
-berupa daftar izin sehingga yang terunggah hanya API, frontend hasil build, dan gudang data (sekitar 45 MB).
+berupa daftar izin sehingga yang terunggah hanya API, frontend hasil build, dan gudang data (sekitar 45 MB). Deploy otomatis
+dari Git dimatikan di [`vercel.json`](vercel.json): repo tidak berisi gudang data dan hasil build frontend, jadi deploy
+dari commit saja akan menghasilkan situs yang rusak. Deploy hanya lewat CLI (lokal atau workflow di bawah).
 
 **Pembaruan harian.** [Workflow terjadwal](.github/workflows/perbarui-data.yml) berjalan setiap hari pukul 19.00 WIB:
 unduh tabel staging terakhir (disimpan sebagai aset rilis [`data`](https://github.com/luciferdana/radar-harga-pangan/releases/tag/data),
