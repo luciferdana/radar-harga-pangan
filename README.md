@@ -1,5 +1,7 @@
 # Radar Harga Pangan
 
+[![CI](https://github.com/luciferdana/radar-harga-pangan/actions/workflows/ci.yml/badge.svg)](https://github.com/luciferdana/radar-harga-pangan/actions/workflows/ci.yml)
+
 Pipeline data harga pangan harian Indonesia: dari sumber publik, ke gudang data, ke dashboard dan laporan otomatis.
 
 > Status: tahap 1–2 (extract, transform, gudang data dbt + 28 tes) **selesai**. Tahap 5 (lapisan LLM) **sedang dikerjakan**:
@@ -197,6 +199,17 @@ Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_
 
 `python -m radar.llm.evaluasi --set eval/tanya_data_uji2.yml --label v3` menjalankan set uji dan memberi label pada file hasil.
 
+## CI
+
+[GitHub Actions](.github/workflows/ci.yml) berjalan di setiap push ke `main`:
+
+| Job | Isi |
+|---|---|
+| `tes` | semua unit test pytest (transform, penjaga SQL, perbaikan error; model LLM diganti fungsi palsu sehingga tanpa Ollama) |
+| `dbt` | membangun gudang data dari sampel 2 bulan data asli ([`tests/fixtures/`](tests/fixtures), 50 KB), menjalankan 28 tes kualitas data, lalu memastikan 32 SQL acuan di set evaluasi masih cocok dengan skema |
+
+Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka akhirnya.
+
 ## Rencana
 
 1. ~~Extract & transform~~
@@ -204,4 +217,4 @@ Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_
 3. Orkestrasi harian (Airflow/Dagster) + Docker
 4. Dashboard (tren, perbandingan provinsi, deteksi lonjakan harga)
 5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
-6. CI/CD (GitHub Actions) + deploy online
+6. ~~CI (GitHub Actions)~~ + deploy online

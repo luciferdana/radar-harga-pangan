@@ -1,0 +1,47 @@
+# CI: setiap push dan pull request ke main menjalankan dua job.
+#   tes  - unit test Python (transform dan lapisan LLM; model diganti fungsi palsu, jadi tanpa Ollama).
+#   dbt  - membangun gudang data dari sampel 2 bulan data asli (tests/fixtures), menjalankan 28 tes kualitas data,
+#          lalu memeriksa bahwa semua SQL acuan di set evaluasi masih cocok dengan skema gudang.
+# Data lengkap (sekitar 100 MB) tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka akhirnya.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: pytest
+        run: python -m pytest -q
+
+  dbt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Siapkan sampel data
+        run: |
+          mkdir -p data/staging
+          cp tests/fixtures/harga_harian_sampel.parquet data/staging/harga_harian.parquet
+      - name: dbt build (seed, model, 28 tes kualitas data)
+        working-directory: dbt
+        run: dbt build --profiles-dir .
+      - name: SQL acuan set evaluasi cocok dengan skema
+        run: python -m pytest -q tests/test_set_eval.py
