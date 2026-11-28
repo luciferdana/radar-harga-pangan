@@ -61,6 +61,16 @@
     history.replaceState(null, '', '#' + encodeURIComponent(komoditas))
   })
 
+  // Tautan #nama-komoditas yang dibuka saat halaman sudah terbuka juga mengganti pilihan.
+  $effect(() => {
+    const ikutiHash = () => {
+      const k = decodeURIComponent(location.hash.slice(1))
+      if (daftar.some((x) => x.komoditas === k)) komoditas = k
+    }
+    addEventListener('hashchange', ikutiHash)
+    return () => removeEventListener('hashchange', ikutiHash)
+  })
+
   function pilih(k: string) {
     komoditas = k
     document.getElementById('kontrol')?.scrollIntoView({ behavior: 'smooth' })
@@ -203,6 +213,12 @@
     padding: 12px 0;
     background: var(--bidang);
     border-bottom: 1px solid var(--garis);
+  }
+  /* Di HP bar kontrol tidak menempel: tingginya hampir seperlima layar. */
+  @media (max-width: 600px) {
+    .kontrol {
+      position: static;
+    }
   }
   label {
     display: grid;
