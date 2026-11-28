@@ -9,3 +9,7 @@ dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
+
+# Hasil build frontend (npm run build di web/) dan konfigurasi lokal Vercel
+public/
+.vercel/

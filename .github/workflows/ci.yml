@@ -1,7 +1,8 @@
-# CI: setiap push dan pull request ke main menjalankan dua job.
+# CI: setiap push dan pull request ke main menjalankan tiga job.
 #   tes  - unit test Python (transform dan lapisan LLM; model diganti fungsi palsu, jadi tanpa Ollama).
 #   dbt  - membangun gudang data dari sampel 2 bulan data asli (tests/fixtures), menjalankan 28 tes kualitas data,
-#          lalu memeriksa bahwa semua SQL acuan di set evaluasi masih cocok dengan skema gudang.
+#          lalu memeriksa SQL acuan set evaluasi dan semua endpoint API terhadap gudang itu.
+#   web  - pemeriksaan tipe (svelte-check + TypeScript) dan build frontend.
 # Data lengkap (sekitar 100 MB) tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka akhirnya.
 name: CI
 
@@ -23,7 +24,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-dev.txt
       - name: pytest
         run: python -m pytest -q
 
@@ -35,7 +36,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-dev.txt
       - name: Siapkan sampel data
         run: |
           mkdir -p data/staging
@@ -43,5 +44,23 @@ jobs:
       - name: dbt build (seed, model, 28 tes kualitas data)
         working-directory: dbt
         run: dbt build --profiles-dir .
-      - name: SQL acuan set evaluasi cocok dengan skema
-        run: python -m pytest -q tests/test_set_eval.py
+      - name: SQL acuan set evaluasi dan API terhadap gudang data
+        run: python -m pytest -q tests/test_set_eval.py tests/test_api.py
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Pemeriksaan tipe
+        run: npm run check
+      - name: Build
+        run: npm run build

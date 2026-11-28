@@ -1,0 +1,194 @@
+/* Token warna menurut peran. Terang dan gelap masing-masing dipilih dan divalidasi (bukan dibalik otomatis).
+   Ramp peta --seq-1..5 lulus validator ordinal di kedua mode. Gaya khusus komponen ada di komponennya. */
+:root {
+  color-scheme: light;
+  --bidang: #f9f9f7;
+  --permukaan: #fcfcfb;
+  --tinta: #0b0b0b;
+  --tinta-2: #52514e;
+  --redup: #737069;
+  --grid: #e1e0d9;
+  --sumbu: #c3c2b7;
+  --garis: rgba(11, 11, 11, 0.1);
+  --seri: #2a78d6;
+  --naik: #b42f2f;
+  --turun: #006300;
+  --sorot: rgba(42, 120, 214, 0.08);
+  --seq-1: #86b6ef;
+  --seq-2: #5598e7;
+  --seq-3: #2a78d6;
+  --seq-4: #1c5cab;
+  --seq-5: #0d366b;
+  --kosong: #ecebe6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
+    --bidang: #0d0d0d;
+    --permukaan: #1a1a19;
+    --tinta: #f0efec;
+    --tinta-2: #c3c2b7;
+    --redup: #9a988f;
+    --grid: #2c2c2a;
+    --sumbu: #383835;
+    --garis: rgba(255, 255, 255, 0.1);
+    --seri: #3987e5;
+    --naik: #e66767;
+    --turun: #0ca30c;
+    --sorot: rgba(57, 135, 229, 0.12);
+    --seq-1: #184f95;
+    --seq-2: #2a78d6;
+    --seq-3: #5598e7;
+    --seq-4: #86b6ef;
+    --seq-5: #cde2fb;
+    --kosong: #262624;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bidang: #0d0d0d;
+  --permukaan: #1a1a19;
+  --tinta: #f0efec;
+  --tinta-2: #c3c2b7;
+  --redup: #9a988f;
+  --grid: #2c2c2a;
+  --sumbu: #383835;
+  --garis: rgba(255, 255, 255, 0.1);
+  --seri: #3987e5;
+  --naik: #e66767;
+  --turun: #0ca30c;
+  --sorot: rgba(57, 135, 229, 0.12);
+  --seq-1: #184f95;
+  --seq-2: #2a78d6;
+  --seq-3: #5598e7;
+  --seq-4: #86b6ef;
+  --seq-5: #cde2fb;
+  --kosong: #262624;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bidang);
+  color: var(--tinta);
+  font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--sumbu);
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--seri);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.wrap {
+  width: min(1120px, 100% - 32px);
+  margin-inline: auto;
+}
+.redup {
+  color: var(--redup);
+}
+.naik {
+  color: var(--naik);
+}
+.turun {
+  color: var(--turun);
+}
+
+/* Tabel data (dipakai beberapa komponen) */
+.gulir {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.tabel th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--redup);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--sumbu);
+  white-space: nowrap;
+}
+.tabel td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--grid);
+  vertical-align: middle;
+}
+.tabel .n,
+.tabel th.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Legenda grafik */
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--tinta-2);
+  margin-bottom: 8px;
+}
+.legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.kunci {
+  display: inline-block;
+}
+.kunci.garis {
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--seri);
+}
+.kunci.pita {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--seri);
+  opacity: 0.18;
+}
+.kunci.titik {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--seri);
+}
+.kunci.titik.abu {
+  background: var(--redup);
+  opacity: 0.55;
+}
+
+/* Grafik Observable Plot */
+.grafik {
+  margin: 0;
+}
+.grafik svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}

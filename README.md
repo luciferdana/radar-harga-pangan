@@ -169,7 +169,7 @@ Data tidak disertakan di repo (sekitar 100 MB); jalankan `radar.extract` untuk m
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # Linux/macOS: .venv/bin/python
 export PYTHONPATH=src
 
 python -m radar.extract --start 2026-01 --end 2026-11      # tanpa --provinces = semua provinsi
@@ -199,6 +199,36 @@ Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_
 
 `python -m radar.llm.evaluasi --set eval/tanya_data_uji2.yml --label v3` menjalankan set uji dan memberi label pada file hasil.
 
+## Dashboard (FastAPI + Svelte)
+
+```
+Svelte + TypeScript (web/)  ──fetch /api/...──▶  FastAPI (src/radar/api)  ──SQL──▶  DuckDB (read-only)
+grafik: Observable Plot                           validasi parameter, model
+ikon: Lucide                                      respons Pydantic, cache CDN
+```
+
+Backend hanya membaca gudang data (koneksi read-only, nama komoditas selalu dikirim sebagai parameter query) dan
+menghitung semua angka dengan SQL di [`src/radar/kueri.py`](src/radar/kueri.py). Frontend hanya menampilkan dan memfilter.
+Dependensi backend sengaja kecil (`requirements.txt`: FastAPI + DuckDB) supaya bisa berjalan sebagai fungsi serverless.
+
+| Endpoint | Isi |
+|---|---|
+| `GET /api/meta` | rentang tanggal, jumlah provinsi, komoditas, dan baris |
+| `GET /api/komoditas` | harga terakhir semua komoditas, perubahan 7/30/365 hari, seri 90 hari |
+| `GET /api/komoditas/{nama}/tren?tahun=` | seri mingguan rata-rata nasional + rentang termurah–termahal |
+| `GET /api/komoditas/{nama}/provinsi` | harga terakhir tiap provinsi dan perubahan 30 hari |
+| `GET /api/lonjakan?hari=&komoditas=` | kejadian lonjakan harga |
+| `GET /api/idul-fitri` | perubahan harga menjelang Idul Fitri per kategori per tahun |
+
+Dokumentasi interaktif ada di `/docs` (dibuat otomatis oleh FastAPI).
+
+```bash
+cd web && npm ci && npm run build && cd ..     # build frontend ke public/
+uvicorn app:app --reload                       # http://localhost:8000 (frontend + API)
+
+cd web && npm run dev                          # pengembangan frontend; /api diteruskan ke port 8000
+```
+
 ## CI
 
 [GitHub Actions](.github/workflows/ci.yml) berjalan di setiap push ke `main`:
@@ -206,7 +236,8 @@ Model bisa diganti lewat variabel lingkungan `RADAR_MODEL_SQL` dan `RADAR_MODEL_
 | Job | Isi |
 |---|---|
 | `tes` | semua unit test pytest (transform, penjaga SQL, perbaikan error; model LLM diganti fungsi palsu sehingga tanpa Ollama) |
-| `dbt` | membangun gudang data dari sampel 2 bulan data asli ([`tests/fixtures/`](tests/fixtures), 50 KB), menjalankan 28 tes kualitas data, lalu memastikan 32 SQL acuan di set evaluasi masih cocok dengan skema |
+| `dbt` | membangun gudang data dari sampel 2 bulan data asli ([`tests/fixtures/`](tests/fixtures), 50 KB), menjalankan 28 tes kualitas data, lalu memastikan 32 SQL acuan di set evaluasi dan semua endpoint API bekerja terhadap gudang itu |
+| `web` | pemeriksaan tipe (svelte-check + TypeScript) dan build frontend |
 
 Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka akhirnya.
 
@@ -215,6 +246,6 @@ Data lengkap tidak ada di repo, jadi CI memeriksa logika dan skema, bukan angka 
 1. ~~Extract & transform~~
 2. ~~Gudang data DuckDB + model dbt (skema bintang) + tes kualitas data~~
 3. Orkestrasi harian (Airflow/Dagster) + Docker
-4. Dashboard (tren, perbandingan provinsi, deteksi lonjakan harga)
+4. ~~Dashboard: FastAPI + Svelte (tren, peta provinsi, lonjakan, efek Idul Fitri)~~; deploy ke Vercel dan pembaruan data harian otomatis *berikutnya*
 5. LLM: laporan mingguan otomatis + tanya data dalam bahasa Indonesia (SQL ditampilkan) — *sedang dikerjakan*
-6. ~~CI (GitHub Actions)~~ + deploy online
+6. ~~CI (GitHub Actions)~~ + deploy online (CD)
