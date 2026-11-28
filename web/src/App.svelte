@@ -103,11 +103,6 @@
         {/each}
       </select>
     </label>
-    <Segmen
-      label="Rentang waktu grafik"
-      bind:nilai={tahun}
-      pilihan={[{ nilai: 1, label: '1 tahun' }, { nilai: 3, label: '3 tahun' }, { nilai: 0, label: 'Sejak 2020' }]}
-    />
   </div>
 
   {#if terpilih && meta}
@@ -117,6 +112,14 @@
       keterangan="Rata-rata semua provinsi yang melapor. Pita menunjukkan rentang provinsi termurah sampai termahal."
     >
       <Ringkasan k={terpilih} jumlahProvinsi={meta.jumlah_provinsi} />
+      <!-- Tombol rentang diletakkan di atas grafik, bukan di bar atas: ia hanya mengubah grafik, bukan harga terkini. -->
+      <div class="rentang">
+        <Segmen
+          label="Rentang grafik"
+          bind:nilai={tahun}
+          pilihan={[{ nilai: 1, label: '1 tahun' }, { nilai: 3, label: '3 tahun' }, { nilai: 0, label: 'Sejak 2020' }]}
+        />
+      </div>
       <GrafikTren data={tren} satuan={terpilih.satuan} />
     </Bagian>
 
@@ -219,6 +222,9 @@
     .kontrol {
       position: static;
     }
+  }
+  .rentang {
+    margin: 28px 0 4px;
   }
   label {
     display: grid;
